@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  AlertCircle,
   ArrowUpRight,
   Check,
   Download,
@@ -12,7 +13,8 @@ import {
 } from 'lucide-react'
 import { CodeBlock } from '../components/CodeBlock'
 import { SITE_CONFIG } from '../config/site'
-import { CHANGELOG_FEED, PLATFORM_DOWNLOADS, RELEASE_MILESTONES, type PlatformId } from '../data/versions'
+import { usePlatformStatus } from '../context/PlatformStatusContext'
+import { PLATFORM_GUIDES, PLATFORM_ORDER, RELEASE_MILESTONES, type PlatformId } from '../data/versions'
 
 type InstallTab = 'local' | 'gcp' | 'companion' | 'doctor'
 
@@ -27,6 +29,7 @@ function detectVisitorPlatform(): PlatformId {
 }
 
 export function InstallVersionsPage() {
+  const { data, isLive, loading, refresh } = usePlatformStatus()
   const [selectedPlatform, setSelectedPlatform] = useState<PlatformId>('macos')
   const [detectedPlatform, setDetectedPlatform] = useState<PlatformId>('macos')
   const [installTab, setInstallTab] = useState<InstallTab>('local')
@@ -38,8 +41,10 @@ export function InstallVersionsPage() {
     setSelectedPlatform(det)
   }, [])
 
-  const activeDownload =
-    PLATFORM_DOWNLOADS.find((p) => p.id === selectedPlatform) || PLATFORM_DOWNLOADS[0]
+  const activeClient = data.clients[selectedPlatform]
+  const activeGuide = PLATFORM_GUIDES[selectedPlatform]
+  const primaryArtifact = activeClient.downloads[0]
+  const secondaryArtifact = activeClient.downloads[1]
 
   const handleDownloadClick = (label: string, url?: string) => {
     if (url) {
@@ -60,7 +65,7 @@ export function InstallVersionsPage() {
           <div className="flex flex-col justify-between gap-6 border-b border-white/12 pb-8 lg:flex-row lg:items-end">
             <div>
               <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-[#00C85E]">
-                <span className="h-2 w-2 bg-[#00C85E]" />
+                <span className={`h-2 w-2 ${isLive ? 'bg-[#00C85E]' : 'bg-amber-400'}`} />
                 Install &amp; Updates · 5 Platforms + Chrome Extension
               </div>
               <h1 className="mt-4 font-display text-4xl font-bold leading-[1.0] text-white sm:text-6xl">
@@ -71,30 +76,51 @@ export function InstallVersionsPage() {
 
             <div className="flex flex-wrap items-center gap-3">
               <div className="border border-white/15 bg-[#0B0C10] px-4 py-2.5 font-mono text-xs">
-                <span className="text-neutral-500">LATEST BUILD </span>
-                <strong className="ml-1.5 text-[#00C85E]">v{SITE_CONFIG.currentBuild}</strong>
+                <span className="text-neutral-500">{isLive ? 'LIVE RELEASE ' : 'FALLBACK '}</span>
+                <strong className={`ml-1.5 ${isLive ? 'text-[#00C85E]' : 'text-amber-400'}`}>
+                  v{data.cloud.version}
+                </strong>
               </div>
-              <a
-                href="#updates-changelog"
-                className="btn-outline-dark inline-flex items-center gap-1.5 px-4 py-2.5 font-mono text-xs uppercase tracking-wider"
+              <button
+                type="button"
+                onClick={() => void refresh()}
+                disabled={loading}
+                className="btn-outline-dark inline-flex items-center gap-1.5 px-4 py-2.5 font-mono text-xs uppercase tracking-wider disabled:opacity-50"
               >
-                <RefreshCw className="h-3.5 w-3.5 text-[#00C85E]" />
-                Updates &amp; Release Notes
-              </a>
+                <RefreshCw className={`h-3.5 w-3.5 text-[#00C85E] ${loading ? 'animate-spin' : ''}`} />
+                {loading ? 'Checking...' : 'Check Releases'}
+              </button>
             </div>
           </div>
 
-          {/* 6-Platform Selector Bar (macOS/OS X, Windows, Linux, iOS TestFlight, Android, Extension) */}
+          {!isLive && !loading && (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-amber-400/35 bg-amber-400/10 px-4 py-3 font-mono text-xs text-amber-200">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 text-amber-400" />
+                <span>
+                  Live release feed (<code>{SITE_CONFIG.platformStatusUrl}</code>) did not respond — displaying backup
+                  placeholder version <strong>v0.0.0</strong> (HUGU Service).
+                </span>
+              </div>
+              <Link to="/health" className="underline hover:text-white">
+                View Status →
+              </Link>
+            </div>
+          )}
+
+          {/* 6-Platform Selector Bar */}
           <div className="mt-8 grid grid-cols-2 gap-px border border-white/15 bg-white/15 sm:grid-cols-3 lg:grid-cols-6">
-            {PLATFORM_DOWNLOADS.map((p) => {
-              const active = selectedPlatform === p.id
-              const isDetected = detectedPlatform === p.id
+            {PLATFORM_ORDER.map((id) => {
+              const client = data.clients[id]
+              const guide = PLATFORM_GUIDES[id]
+              const active = selectedPlatform === id
+              const isDetected = detectedPlatform === id
               return (
                 <button
-                  key={p.id}
+                  key={id}
                   type="button"
                   onClick={() => {
-                    setSelectedPlatform(p.id)
+                    setSelectedPlatform(id)
                     setNoticePlatform(null)
                   }}
                   className={`p-4 text-left transition ${
@@ -102,14 +128,14 @@ export function InstallVersionsPage() {
                   }`}
                 >
                   <div className="flex items-center justify-between font-mono text-[10px] uppercase">
-                    <span className={active ? 'text-[#008F42] font-bold' : 'text-[#00C85E]'}>
-                      {p.id === 'ios' ? 'TESTFLIGHT' : p.id === 'extension' ? 'CHROME' : isDetected ? 'DETECTED' : 'READY'}
+                    <span className={active ? 'font-bold text-[#008F42]' : 'text-[#00C85E]'}>
+                      {id === 'ios' ? 'TESTFLIGHT' : id === 'extension' ? 'CHROME' : isDetected ? 'DETECTED' : 'READY'}
                     </span>
                     <Download className="h-3.5 w-3.5 opacity-70" />
                   </div>
-                  <div className="mt-2 font-display text-base font-bold">{p.shortLabel}</div>
+                  <div className="mt-2 font-display text-base font-bold">{guide.shortLabel}</div>
                   <div className={`mt-0.5 truncate font-mono text-[10px] ${active ? 'text-neutral-600' : 'text-neutral-500'}`}>
-                    {p.channel}
+                    v{client.baseVersion} · {client.channel}
                   </div>
                 </button>
               )
@@ -123,50 +149,52 @@ export function InstallVersionsPage() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/12 pb-4 font-mono text-[11px] uppercase">
                 <span className="inline-flex items-center gap-1.5 font-bold text-[#008F42]">
                   <ShieldCheck className="h-4 w-4" />
-                  {activeDownload.signing}
+                  {activeClient.signing}
                 </span>
                 <span className="text-neutral-600">
-                  v{activeDownload.version} · {activeDownload.releasedAt}
+                  v{activeClient.version} · {activeClient.releasedAt}
                 </span>
               </div>
 
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <h2 className="font-display text-3xl font-bold text-[#0A0A0D] sm:text-4xl">
-                  {activeDownload.platform}
+                  {activeClient.platform}
                 </h2>
-                {activeDownload.id === 'ios' && (
+                {selectedPlatform === 'ios' && (
                   <span className="bg-[#2366EE] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
                     Apple TestFlight Beta
                   </span>
                 )}
               </div>
               <p className="mt-1.5 font-mono text-xs text-neutral-600">
-                {activeDownload.tagline} · {activeDownload.requirements}
+                {activeGuide.tagline} · {activeClient.requirements}
               </p>
 
               {/* Direct Download / TestFlight Action Buttons */}
               <div className="mt-6 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => handleDownloadClick(activeDownload.primaryCta, activeDownload.primaryUrl)}
-                  className="btn-solid-dark inline-flex items-center gap-2 px-6 py-4 font-mono text-xs font-bold uppercase tracking-[0.14em]"
-                >
-                  <Download className="h-4 w-4" />
-                  {activeDownload.primaryCta}
-                </button>
-
-                {activeDownload.secondaryCta && (
+                {primaryArtifact && (
                   <button
                     type="button"
-                    onClick={() => handleDownloadClick(activeDownload.secondaryCta!, activeDownload.secondaryUrl)}
+                    onClick={() => handleDownloadClick(primaryArtifact.label, primaryArtifact.url)}
+                    className="btn-solid-dark inline-flex items-center gap-2 px-6 py-4 font-mono text-xs font-bold uppercase tracking-[0.14em]"
+                  >
+                    <Download className="h-4 w-4" />
+                    {primaryArtifact.label}
+                  </button>
+                )}
+
+                {secondaryArtifact && (
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadClick(secondaryArtifact.label, secondaryArtifact.url)}
                     className="btn-outline-light inline-flex items-center gap-2 px-5 py-4 font-mono text-xs font-semibold uppercase tracking-wider"
                   >
-                    {activeDownload.secondaryCta}
+                    {secondaryArtifact.label}
                   </button>
                 )}
 
                 <a
-                  href={SITE_CONFIG.appUrl}
+                  href={data.links.portalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 px-3 py-3 font-mono text-xs uppercase tracking-wider text-neutral-600 hover:text-black"
@@ -177,10 +205,10 @@ export function InstallVersionsPage() {
 
               {noticePlatform && (
                 <div className="mt-5 border-l-4 border-[#00C85E] bg-white p-4 text-xs leading-relaxed text-neutral-800">
-                  <strong className="font-mono uppercase text-[#008F42]">{noticePlatform} Link Ready to Wire:</strong>{' '}
-                  Release download URLs and your iOS TestFlight invite link can be connected in one place inside{' '}
-                  <code className="font-mono font-bold">src/config/downloads.ts</code> (or via Cloudflare Pages
-                  environment variables).{' '}
+                  <strong className="font-mono uppercase text-[#008F42]">{noticePlatform}:</strong> Once{' '}
+                  <code className="font-mono font-bold">{SITE_CONFIG.platformStatusUrl}</code> returns your live release
+                  URLs (or you configure them in <code className="font-mono font-bold">src/config/downloads.ts</code>),
+                  this button downloads directly.{' '}
                   <Link to="/signup" className="font-bold underline">
                     Request direct early-access invite →
                   </Link>
@@ -193,7 +221,7 @@ export function InstallVersionsPage() {
                   Quick Install Steps
                 </div>
                 <ol className="mt-3 space-y-2.5 text-sm text-neutral-800">
-                  {activeDownload.installSteps.map((step, i) => (
+                  {activeGuide.installSteps.map((step, i) => (
                     <li key={step} className="flex items-start gap-3">
                       <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center bg-[#0A0A0D] font-mono text-[10px] font-bold text-[#00C85E]">
                         {i + 1}
@@ -210,16 +238,16 @@ export function InstallVersionsPage() {
               <div>
                 <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-[#00C85E]">
                   <RefreshCw className="h-3.5 w-3.5" />
-                  How Updates Work on {activeDownload.shortLabel}
+                  How Updates Work on {activeGuide.shortLabel}
                 </div>
-                <p className="mt-3 text-sm leading-relaxed text-neutral-300">{activeDownload.updateMethod}</p>
+                <p className="mt-3 text-sm leading-relaxed text-neutral-300">{activeGuide.updateMethod}</p>
 
                 <div className="mt-6">
                   <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-neutral-500">
                     Included Artifacts
                   </div>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {activeDownload.artifacts.map((art) => (
+                    {activeGuide.artifacts.map((art) => (
                       <span
                         key={art}
                         className="border border-white/15 bg-[#050507] px-2.5 py-1 font-mono text-[11px] text-neutral-200"
@@ -230,13 +258,17 @@ export function InstallVersionsPage() {
                   </div>
                 </div>
 
-                {activeDownload.command && (
+                {activeClient.installCommand && (
                   <div className="mt-6">
-                    <CodeBlock title={`Terminal Install (${activeDownload.shortLabel})`} language="bash" code={activeDownload.command} />
+                    <CodeBlock
+                      title={`Terminal Install (${activeGuide.shortLabel})`}
+                      language="bash"
+                      code={activeClient.installCommand}
+                    />
                   </div>
                 )}
 
-                {activeDownload.id === 'ios' && (
+                {selectedPlatform === 'ios' && (
                   <div className="mt-6 border border-[#2366EE]/50 bg-[#2366EE]/10 p-4 text-xs leading-relaxed text-neutral-200">
                     <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase text-[#6EA3FF]">
                       <Smartphone className="h-4 w-4" />
@@ -263,12 +295,11 @@ export function InstallVersionsPage() {
       </section>
 
       {/* =====================================================================
-          ALL PLATFORMS QUICK MATRIX + UPDATES & CHANGELOG FEED
+          UPDATES & CHANGELOG FEED (LIVE FROM PLATFORM-STATUS OR v0.0.0 BACKUP)
       ====================================================================== */}
       <section id="updates-changelog" className="surface-paper border-b border-black/15 py-20 sm:py-26">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-            {/* Left: Updates & Auto-Update Architecture */}
             <div className="lg:col-span-5">
               <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-neutral-500">
                 Updates &amp; Version Stamping
@@ -278,8 +309,8 @@ export function InstallVersionsPage() {
                 <span className="font-serif-editorial italic font-normal text-[#008F42]">zero drift.</span>
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-neutral-700">
-                Every HuGo desktop app, local daemon, mobile client, companion VM, and cloud service carries an exact
-                5-part build stamp (<code className="font-mono font-bold">v{SITE_CONFIG.currentBuild}</code>).
+                Every HuGo desktop app, local daemon, mobile client, companion VM, and cloud service reports its exact
+                live version (<code className="font-mono font-bold">v{data.cloud.version}</code>).
               </p>
 
               <div className="mt-6 space-y-3 border-t border-black/12 pt-6">
@@ -291,7 +322,7 @@ export function InstallVersionsPage() {
                   },
                   {
                     icon: Smartphone,
-                    title: 'Mobile Beta & Store Channels',
+                    title: 'Mobile TestFlight & Store Channels',
                     desc: 'iOS updates push automatically through Apple TestFlight; Android updates through Google Play testing or in-app signed APK notices.',
                   },
                   {
@@ -319,7 +350,6 @@ export function InstallVersionsPage() {
               </div>
             </div>
 
-            {/* Right: Recent Updates & Changelog Feed */}
             <div className="lg:col-span-7">
               <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-neutral-500">
                 Release Changelog
@@ -327,15 +357,17 @@ export function InstallVersionsPage() {
               <h3 className="mt-3 font-display text-3xl font-bold text-[#0A0A0D]">What’s New in HuGo</h3>
 
               <div className="mt-6 space-y-6">
-                {CHANGELOG_FEED.map((entry) => (
-                  <div key={entry.version} className="border border-black/15 bg-white p-7">
+                {data.changelog.map((entry) => (
+                  <div key={`${entry.version}-${entry.title}`} className="border border-black/15 bg-white p-7">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-4 font-mono text-xs">
                       <div className="flex items-center gap-2.5">
                         <span
                           className={`px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                            entry.channel === 'Current'
+                            entry.channel === 'current'
                               ? 'bg-[#0A0A0D] text-[#00C85E]'
-                              : 'border border-black/20 text-neutral-600'
+                              : entry.channel === 'placeholder'
+                                ? 'bg-amber-400/20 text-amber-800'
+                                : 'border border-black/20 text-neutral-600'
                           }`}
                         >
                           {entry.channel}
@@ -459,7 +491,7 @@ hugo bots placement set atlas --mode host_with_failover --companion atlas-box`}
                 code={`# Check local prerequisites and live readiness (secrets redacted automatically)
 make doctor ENV=local
 
-# Compare local CLI, daemon, and cloud 5-part build versions
+# Compare local CLI, daemon, and cloud build versions
 hugo version --cloud ${SITE_CONFIG.appUrl}
 
 # Run full verification suite

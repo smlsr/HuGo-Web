@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { ArrowUpRight, ChevronDown, Menu, Search, X } from 'lucide-react'
 import { SITE_CONFIG } from '../config/site'
+import { usePlatformStatus } from '../context/PlatformStatusContext'
 
 interface NavbarProps {
   onOpenPalette: () => void
@@ -27,6 +28,16 @@ export function Navbar({ onOpenPalette }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
   const ref = useRef<HTMLElement | null>(null)
+  const { data } = usePlatformStatus()
+
+  const statusDotColor =
+    data.cloud.status === 'operational'
+      ? 'bg-[#00C85E]'
+      : data.cloud.status === 'degraded'
+        ? 'bg-amber-400'
+        : data.cloud.status === 'outage'
+          ? 'bg-rose-500'
+          : 'bg-neutral-500'
 
   useEffect(() => {
     setOpenMenu(null)
@@ -115,7 +126,7 @@ export function Navbar({ onOpenPalette }: NavbarProps) {
               }`
             }
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#00C85E]" />
+            <span className={`h-1.5 w-1.5 rounded-full ${statusDotColor}`} />
             Status
           </NavLink>
         </nav>
@@ -143,11 +154,11 @@ export function Navbar({ onOpenPalette }: NavbarProps) {
             }
           >
             Installs
-            <span className="font-mono text-[9px] text-[#00C85E]">v{SITE_CONFIG.baseVersion}</span>
+            <span className="font-mono text-[9px] text-[#00C85E]">v{data.cloud.baseVersion}</span>
           </NavLink>
 
           <a
-            href={SITE_CONFIG.loginUrl}
+            href={data.links.loginUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="btn-solid-light inline-flex items-center gap-1 whitespace-nowrap px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-wider"

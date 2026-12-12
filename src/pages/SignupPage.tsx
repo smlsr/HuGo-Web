@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Check, Cloud, Cpu, KeyRound } from 'lucide-react'
 import { SITE_CONFIG } from '../config/site'
+import { usePlatformStatus } from '../context/PlatformStatusContext'
 import { MatrixRain } from '../components/MatrixRain'
 
 const MODEL_OPTIONS = [
@@ -68,6 +69,7 @@ const TRACKS = [
 ]
 
 export function SignupPage() {
+  const { data } = usePlatformStatus()
   const [track, setTrack] = useState('pro')
   const [modelPref, setModelPref] = useState('Hybrid — Mix Local, BYOK & Direct HuGo Cloud')
   const [name, setName] = useState('')
@@ -75,10 +77,13 @@ export function SignupPage() {
   const [goal, setGoal] = useState('At Home & Personal Productivity')
   const [submitted, setSubmitted] = useState(false)
 
+  const liveSignupUrl = data.links.signupUrl || SITE_CONFIG.signupExternalUrl
+  const liveLoginUrl = data.links.loginUrl || SITE_CONFIG.loginUrl
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
-    if (SITE_CONFIG.signupExternalUrl) {
-      window.open(SITE_CONFIG.signupExternalUrl, '_blank', 'noopener,noreferrer')
+    if (liveSignupUrl) {
+      window.open(liveSignupUrl, '_blank', 'noopener,noreferrer')
       return
     }
     setSubmitted(true)
@@ -175,7 +180,7 @@ export function SignupPage() {
             <div className="flex items-center justify-between border-b border-white/12 pb-5">
               <img src="/brand/hugo-lockup-dark.svg" alt="HuGo" className="h-7 w-auto" />
               <a
-                href={SITE_CONFIG.loginUrl}
+                href={liveLoginUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-wider text-[#00C85E] hover:underline"
@@ -199,7 +204,7 @@ export function SignupPage() {
                 </p>
                 <div className="mt-7 space-y-3">
                   <a
-                    href={SITE_CONFIG.loginUrl}
+                    href={liveLoginUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-solid-light flex w-full items-center justify-center gap-2 py-3.5 font-mono text-xs font-bold uppercase tracking-wider"
@@ -292,13 +297,13 @@ export function SignupPage() {
                   type="submit"
                   className="btn-solid-light mt-2 flex w-full items-center justify-center gap-2 py-4 font-mono text-xs font-bold uppercase tracking-[0.16em]"
                 >
-                  {SITE_CONFIG.signupExternalUrl ? 'Continue to Sign Up' : 'Request Early Access'}
+                  {liveSignupUrl ? 'Continue to Sign Up' : 'Request Early Access'}
                   <ArrowRight className="h-4 w-4" />
                 </button>
 
                 <div className="border-t border-white/12 pt-4">
                   <a
-                    href={SITE_CONFIG.loginUrl}
+                    href={liveLoginUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-outline-dark flex w-full items-center justify-center gap-2 py-3.5 font-mono text-xs uppercase tracking-wider"
