@@ -18,7 +18,7 @@ npm run build
 Outputs a static Cloudflare Pages-ready bundle into `dist/`, including:
 - `public/_redirects` (`/* /index.html 200` SPA fallback routing)
 - `public/_headers` (production security & immutable asset caching headers)
-- `wrangler.toml` (`pages_build_output_dir = "dist"`)
+- `wrangler.toml` (`pages_build_output_dir = "."`)
 
 ## Deploying to Cloudflare Pages
 
